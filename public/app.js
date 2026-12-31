@@ -23,12 +23,7 @@
     if (!iso) return "—";
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return String(iso);
-    return d.toLocaleTimeString([], {
-      hour12: false,
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
+    return d.toISOString().slice(11, 19) + " UTC";
   }
 
   function statusLabel(status, retries) {
@@ -111,10 +106,12 @@
       slot.appendChild(stick);
 
       const minsAgo = 59 - idx;
-      const label =
-        total === 0
-          ? `-${minsAgo}m · 0 events`
-          : `-${minsAgo}m · ${failed} failed, ${retrying} retrying, ${delivered} delivered`;
+      const minuteUtc = b.start ? new Date(b.start).toISOString().slice(11, 16) + " UTC" : `-${minsAgo}m`;
+      const endUtc = b.end ? new Date(b.end).toISOString().slice(11, 16) + " UTC" : minuteUtc;
+      const label = total === 0
+        ? `${minuteUtc} · 0 events`
+        : `${minuteUtc} · ${delivered} delivered, ${failed} failed`;
+      slot.title = label;
 
       slot.addEventListener("mouseenter", () => {
         readout.textContent = label;
@@ -124,7 +121,7 @@
         if (b.start && b.end) {
           state.selectedRange = { from: b.start, to: b.end, failed };
           el("window-controls").classList.remove("hidden");
-          el("window-label").textContent = label;
+          el("window-label").textContent = `Selected: ${minuteUtc.replace(" UTC", "")}–${endUtc} (${total} events, ${failed} failed)`;
           el("replay-window-btn").textContent = `Replay Window (${failed} failed)`;
           loadOverview();
         }
@@ -314,19 +311,24 @@
 
     list.forEach((ev) => {
       const tr = document.createElement("tr");
+      const resolveDestName = (d, idx) => {
+        const direct = d.destination_name || d.destination || d.slug || d.name || d.dest_name;
+        if (direct && direct !== "dest") return String(direct).toLowerCase();
+        const found = state.destinations.find((x) => Number(x.id) === Number(d.destination_id));
+        if (found) return String(found.slug || found.name).toLowerCase();
+        if (Number(d.destination_id) === 1) return "storefront";
+        if (Number(d.destination_id) === 2) return "fulfillment";
+        return idx === 0 ? "fulfillment" : "storefront";
+      };
       const deliveries = (Array.isArray(ev.deliveries) ? ev.deliveries : [])
-        .slice()
-        .sort((a, b) =>
-          String(a.destination_name || a.destination || "").localeCompare(
-            String(b.destination_name || b.destination || "")
-          )
-        );
+        .map((d, idx) => ({ ...d, _destName: resolveDestName(d, idx) }))
+        .sort((a, b) => a._destName.localeCompare(b._destName));
 
       const chips =
         deliveries.length > 0
           ? deliveries
               .map((d) => {
-                const name = d.destination_name || d.destination || "dest";
+                const name = d._destName;
                 const info = statusLabel(d.status, d.retry_count ?? d.attempt_count);
                 return `<span class="slot-chip ${info.cls}">${esc(name)} · ${esc(info.text)}</span>`;
               })
@@ -497,6 +499,8 @@
       const shouldPop = totalNow > state.lastTotalEvents;
       state.lastTotalEvents = totalNow;
       renderTimeline(buckets, shouldPop);
+      const readout = el("signal-readout");
+      if (readout) readout.textContent = `-30m · ${totalNow} events in last 60m`;
     }
 
     await loadOverview();

@@ -527,8 +527,8 @@
       const shouldPop = totalNow > state.lastTotalEvents;
       state.lastTotalEvents = totalNow;
       renderTimeline(buckets, shouldPop);
-      const readout = el("signal-readout");
-      if (readout) readout.textContent = `-30m · ${totalNow} events in last 60m`;
+      const totalEl = el("signal-total");
+      if (totalEl) totalEl.textContent = `${totalNow} events in last 60m`;
     }
 
     await loadOverview();

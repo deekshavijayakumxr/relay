@@ -175,6 +175,34 @@
       strip.appendChild(item);
     });
 
+    const addBtn = document.createElement("button");
+    addBtn.id = "add-dest-toggle";
+    addBtn.type = "button";
+    addBtn.className = "text-link";
+    addBtn.textContent = "+ Add destination";
+    addBtn.addEventListener("click", () => {
+      if (document.getElementById("add-dest-form")) return;
+      const form = document.createElement("form");
+      form.id = "add-dest-form";
+      form.className = "add-dest-form";
+      form.innerHTML = '<input id="new-dest-name" placeholder="analytics" required /><input id="new-dest-url" placeholder="/mock/analytics or https://..." required /><button class="hw-btn hw-btn-ink" type="submit">Save</button><button id="cancel-add-dest" class="hw-btn hw-btn-ghost" type="button">Cancel</button>';
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = document.getElementById("new-dest-name").value.trim();
+        const url = document.getElementById("new-dest-url").value.trim();
+        const r = await fetchJson("/api/destinations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, url }),
+        });
+        if (r.ok) await refreshAll();
+      });
+      form.querySelector("#cancel-add-dest").addEventListener("click", () => form.remove());
+      strip.appendChild(form);
+      document.getElementById("new-dest-name").focus();
+    });
+    strip.appendChild(addBtn);
+
     const switches = el("dock-switches");
     switches.innerHTML = "";
 

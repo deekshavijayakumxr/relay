@@ -393,3 +393,46 @@ textarea.json-editor { min-height: 140px; resize: vertical; color: var(--ink); }
   .headers-grid { grid-template-columns: 1fr; }
   .shell { padding-bottom: 132px; }
 }
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+tr:focus-visible {
+  outline: 2px solid #161513;
+  outline-offset: 2px;
+}
+
+pre.code-box {
+  max-height: 240px;
+  overflow: auto;
+  word-break: normal;
+}
+
+.add-dest-form {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.add-dest-form input {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 4px 8px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  border-radius: 1px;
+}
+
+@media (max-width: 639px) {
+  html, body { overflow-x: hidden; }
+  .dock-bar {
+    position: static;
+    border-top: 1.5px solid var(--ink);
+  }
+  .shell { padding-bottom: 16px; }
+  .dock-group, .dock-switches { width: 100%; }
+  .seg-wrap { width: 100%; justify-content: space-between; }
+}

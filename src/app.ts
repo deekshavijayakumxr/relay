@@ -645,4 +645,26 @@ app.post('/in/:source', async (req, res) => {
     }
 });
 
+
+app.post('/api/destinations', async (req, res) => {
+  try {
+    const rawName = String(req.body?.name || req.body?.slug || '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-');
+    const url = String(req.body?.url || '').trim();
+    if (!rawName || !url || !/^(\/|https?:\/\/)/.test(url)) {
+      return res.status(400).json({ error: 'Provide a valid destination name and http(s):// or /mock/... URL.' });
+    }
+    const secret = String(req.body?.signing_secret || ('whsec_' + Math.random().toString(36).slice(2, 18)));
+    const inserted = await pool.query(
+      `INSERT INTO destinations (name, url, signing_secret, max_concurrency, paused, mock_mode)
+       VALUES ($1, $2, $3, 5, false, 'healthy')
+       ON CONFLICT (name) DO UPDATE SET url = EXCLUDED.url
+       RETURNING id, name, url, max_concurrency, paused, mock_mode`,
+      [rawName, url, secret]
+    );
+    return res.status(201).json({ destination: inserted.rows[0] });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to add destination' });
+  }
+});
+
 export default app;

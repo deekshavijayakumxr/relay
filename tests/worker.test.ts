@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
+﻿import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import request from 'supertest';
 import app from '../src/app';
 import pool from '../src/db/pool';
@@ -68,7 +68,7 @@ describe('Relay Worker & Delivery Integration (Part 3B)', () => {
         // Run worker queue -> should reclaim orphaned row, deliver successfully, and record attempt
         await processDestinationQueue(destId, 5);
 
-        const deliveryRow = await pool.query('SELECT status, retry_count FROM deliveries WHERE destination_id = $1', [destId]);
+        const deliveryRow = await pool.query('SELECT id, status, retry_count FROM deliveries WHERE destination_id = $1', [destId]);
         expect(deliveryRow.rows[0].status).toBe('delivered');
 
         const attempts1 = await pool.query('SELECT deduplicated FROM delivery_attempts WHERE delivery_id = $1', [deliveryRow.rows[0].id]);

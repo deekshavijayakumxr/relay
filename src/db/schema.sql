@@ -1,9 +1,9 @@
 -- Relay Schema
 
 DO $$ BEGIN
-    CREATE TYPE delivery_status AS ENUM ('queued', 'retrying', 'in_flight', 'delivered', 'needs_attention');
-EXCEPTION
-    WHEN duplicate_object THEN null;
+    IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'delivery_status') THEN
+        CREATE TYPE delivery_status AS ENUM ('queued', 'retrying', 'in_flight', 'delivered', 'needs_attention');
+    END IF;
 END $$;
 
 CREATE TABLE IF NOT EXISTS destinations (
@@ -24,9 +24,14 @@ CREATE TABLE IF NOT EXISTS events (
     upstream_event_id TEXT,
     raw_body TEXT NOT NULL,
     entity_key TEXT NOT NULL DEFAULT 'unscoped',
+    event_type TEXT,
+    headers TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (source, upstream_event_id)
 );
+
+ALTER TABLE events ADD COLUMN IF NOT EXISTS headers TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS event_type TEXT;
 
 CREATE TABLE IF NOT EXISTS deliveries (
     id SERIAL PRIMARY KEY,

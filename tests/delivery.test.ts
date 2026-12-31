@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
+﻿import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import request from 'supertest';
 import app from '../src/app';
 import pool from '../src/db/pool';
@@ -82,7 +82,7 @@ describe('Relay Delivery & Mock Integration', () => {
             await pool.query("UPDATE deliveries SET locked_until = NULL");
         }
 
-        const delivery1 = await pool.query("SELECT status FROM deliveries WHERE entity_key = 'order_999' LIMIT 1");
+        const delivery1 = await pool.query('SELECT status FROM deliveries WHERE entity_key = $1 AND destination_id = $2 LIMIT 1', ['order_999', destId]);
         expect(delivery1.rows[0].status).toBe('needs_attention');
 
         // Now send Event 2 for order_999 (should process despite Event 1 being in needs_attention)

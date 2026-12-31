@@ -33,3 +33,17 @@ export function extractWebhookInfo(source: string, headers: any, body: any): Web
 
     return { upstreamEventId, entityKey };
 }
+
+export function extractEventType(source: string, headers: any, body: any): string | null {
+    try {
+        const payload = typeof body === 'string' ? JSON.parse(body) : body;
+        if (source === 'stripe') {
+            return payload.type || null;
+        } else if (source === 'shopify') {
+            return headers['x-shopify-topic'] || payload.topic || null;
+        } else if (source === 'github') {
+            return headers['x-github-event'] || payload.action || null;
+        }
+    } catch (e) {}
+    return null;
+}

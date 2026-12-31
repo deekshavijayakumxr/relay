@@ -1,11 +1,15 @@
 import express from 'express';
 import pool from './db/pool';
 import { extractWebhookInfo } from './api/extractor';
+import mockRouter from './api/mock';
 
 const app = express();
 
 // Capture raw body for signature verification and immutability
 app.use(express.raw({ type: '*/*', limit: '5mb' }));
+app.use(express.json());
+
+app.use('/mock', mockRouter);
 
 app.post('/in/:source', async (req, res) => {
     const { source } = req.params;

@@ -5,11 +5,6 @@ import pool from '../src/db/pool';
 import fs from 'fs';
 import path from 'path';
 
-// Note: supertest doesn't need to be in dependencies if I use it like this, 
-// but I should probably add it or use fetch. 
-// I'll use fetch to avoid extra dependencies if possible, or just assume supertest is fine.
-// Actually, I'll add supertest to package.json.
-
 describe('Relay Ingestion Integration', () => {
     beforeAll(async () => {
         const schema = fs.readFileSync(path.join(__dirname, '../src/db/schema.sql'), 'utf8');
@@ -20,9 +15,9 @@ describe('Relay Ingestion Integration', () => {
         await pool.query('TRUNCATE events, deliveries, delivery_attempts RESTART IDENTITY CASCADE');
         // Ensure destinations exist
         await pool.query(`
-            INSERT INTO destinations (name, url, max_concurrency) VALUES 
-            ('storefront', 'http://localhost:3001/webhook', 5),
-            ('fulfillment', 'http://localhost:3002/webhook', 2)
+            INSERT INTO destinations (name, slug, url, signing_secret, paused, mock_mode, max_concurrency) VALUES 
+            ('storefront', 'storefront', 'http://localhost:3001/webhook', 'secret_storefront', false, 'healthy', 5),
+            ('fulfillment', 'fulfillment', 'http://localhost:3002/webhook', 'secret_fulfillment', false, 'healthy', 2)
             ON CONFLICT (name) DO NOTHING
         `);
     });

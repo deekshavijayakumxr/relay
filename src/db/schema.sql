@@ -1,16 +1,24 @@
 -- Relay Schema
 
-CREATE TYPE delivery_status AS ENUM ('queued', 'retrying', 'in_flight', 'delivered', 'needs_attention');
+DO $$ BEGIN
+    CREATE TYPE delivery_status AS ENUM ('queued', 'retrying', 'in_flight', 'delivered', 'needs_attention');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
 
-CREATE TABLE destinations (
+CREATE TABLE IF NOT EXISTS destinations (
     id SERIAL PRIMARY KEY,
     name TEXT UNIQUE NOT NULL,
+    slug TEXT NOT NULL DEFAULT 'storefront',
     url TEXT NOT NULL,
-    max_concurrency INTEGER NOT NULL DEFAULT 1,
+    signing_secret TEXT NOT NULL DEFAULT 'relay_secret_key',
+    paused BOOLEAN NOT NULL DEFAULT FALSE,
+    mock_mode TEXT NOT NULL DEFAULT 'healthy',
+    max_concurrency INTEGER NOT NULL DEFAULT 5,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE events (
+CREATE TABLE IF NOT EXISTS events (
     id SERIAL PRIMARY KEY,
     source TEXT NOT NULL,
     upstream_event_id TEXT,
@@ -20,7 +28,7 @@ CREATE TABLE events (
     UNIQUE (source, upstream_event_id)
 );
 
-CREATE TABLE deliveries (
+CREATE TABLE IF NOT EXISTS deliveries (
     id SERIAL PRIMARY KEY,
     event_id INTEGER NOT NULL REFERENCES events(id),
     destination_id INTEGER NOT NULL REFERENCES destinations(id),
@@ -33,7 +41,7 @@ CREATE TABLE deliveries (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE delivery_attempts (
+CREATE TABLE IF NOT EXISTS delivery_attempts (
     id SERIAL PRIMARY KEY,
     delivery_id INTEGER NOT NULL REFERENCES deliveries(id),
     status delivery_status NOT NULL,
@@ -41,20 +49,30 @@ CREATE TABLE delivery_attempts (
     response_body TEXT,
     override_body TEXT,
     attempt_token UUID,
+    duration_ms INTEGER,
+    request_headers TEXT,
+    response_headers TEXT,
+    response_snippet TEXT,
+    error_message TEXT,
+    deduplicated BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Partial index for claiming available deliveries
-CREATE INDEX idx_deliveries_claimable ON deliveries (created_at) 
+CREATE INDEX IF NOT EXISTS idx_deliveries_claimable ON deliveries (created_at) 
 WHERE status IN ('queued', 'retrying');
 
 -- Partial index for scoped entity ordering
 -- Used by WHERE NOT EXISTS check to ensure earlier events for same entity are cleared
-CREATE INDEX idx_deliveries_ordering ON deliveries (destination_id, entity_key, created_at) 
+CREATE INDEX IF NOT EXISTS idx_deliveries_ordering ON deliveries (destination_id, entity_key, created_at) 
 WHERE entity_key <> 'unscoped';
 
 -- Seed destinations
-INSERT INTO destinations (name, url, max_concurrency) VALUES 
-('storefront', 'http://localhost:3001/webhook', 5),
-('fulfillment', 'http://localhost:3002/webhook', 2)
-ON CONFLICT (name) DO NOTHING;
+INSERT INTO destinations (name, slug, url, signing_secret, paused, mock_mode, max_concurrency) VALUES 
+('storefront', 'storefront', 'http://localhost:3001/webhook', 'relay_secret_storefront', false, 'healthy', 5),
+('fulfillment', 'fulfillment', 'http://localhost:3002/webhook', 'relay_secret_fulfillment', false, 'healthy', 5)
+ON CONFLICT (name) DO UPDATE SET 
+    slug = EXCLUDED.slug,
+    signing_secret = EXCLUDED.signing_secret,
+    mock_mode = EXCLUDED.mock_mode,
+    max_concurrency = EXCLUDED.max_concurrency;

@@ -1,9 +1,13 @@
 import express from 'express';
+import path from 'path';
 import pool from './db/pool';
 import { extractWebhookInfo, extractEventType } from './api/extractor';
 import mockRouter from './api/mock';
 
 const app = express();
+
+// Serve static files from public directory
+app.use(express.static(path.join(__dirname, '../public')));
 
 // Capture raw body for inbound webhooks
 app.use('/in', express.raw({ type: '*/*', limit: '5mb' }));

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relay Flight Recorder</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header class="app-header">
+        <div class="header-brand">
+            <h1>Relay</h1>
+            <span class="sub-title">Flight Recorder</span>
+        </div>
+        <div class="header-actions">
+            <button id="toggle-test-bench" class="btn-secondary">Test Bench</button>
+            <button id="refresh-btn" class="btn-secondary">Refresh</button>
+        </div>
+    </header>
+
+    <main class="main-container">
+        <!-- Top Band: 60-minute Outgage Scrubber / Range Selector -->
+        <section class="scrubber-section">
+            <div class="scrubber-header">
+                <span class="section-label">60-Minute Timeline Scrubber</span>
+                <div id="selection-actions" class="selection-actions hidden">
+                    <span id="selection-summary">Range selected</span>
+                    <button id="replay-window-btn" class="btn-primary">Replay Window (0 failed)</button>
+                    <button id="clear-selection-btn" class="btn-secondary">Clear</button>
+                </div>
+            </div>
+            <!-- Desktop Scrubber (>= 640px): 60 bars -->
+            <div id="timeline-scrubber" class="timeline-scrubber desktop-scrubber">
+                <div class="loading-scrubber">Loading timeline...</div>
+            </div>
+            <!-- Mobile inputs (< 640px) -->
+            <div class="mobile-range-inputs hidden">
+                <label>From: <input type="datetime-local" id="mobile-from"></label>
+                <label>To: <input type="datetime-local" id="mobile-to"></label>
+                <button id="mobile-apply-range" class="btn-secondary">Apply Range</button>
+            </div>
+        </section>
+
+        <!-- Compact Storefront / Fulfillment Status Strip -->
+        <section class="status-strip">
+            <div class="status-strip-inner" id="destinations-strip">
+                <!-- Populated dynamically -->
+            </div>
+        </section>
+
+        <!-- Needs Attention Queue Above the Fold -->
+        <section class="needs-attention-section">
+            <div class="section-title-bar">
+                <h2>Needs Attention Queue</h2>
+                <span id="affected-count-badge" class="badge badge-crimson">0 affected entities</span>
+            </div>
+            <div id="needs-attention-container" class="needs-attention-container">
+                <div class="empty-state">No deliveries requiring attention</div>
+            </div>
+        </section>
+
+        <!-- Chronological Event Stream -->
+        <section class="event-stream-section">
+            <div class="section-title-bar">
+                <h2>Chronological Event Stream</h2>
+                <div class="stream-filters">
+                    <select id="filter-status" class="filter-select">
+                        <option value="">All Statuses</option>
+                        <option value="delivered">Delivered</option>
+                        <option value="retrying">Retrying</option>
+                        <option value="needs_attention">Needs Attention</option>
+                        <option value="queued">Queued</option>
+                        <option value="in_flight">In Flight</option>
+                    </select>
+                    <select id="filter-source" class="filter-select">
+                        <option value="">All Sources</option>
+                        <option value="stripe">Stripe</option>
+                        <option value="shopify">Shopify</option>
+                        <option value="github">GitHub</option>
+                    </select>
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <table class="event-table">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Source</th>
+                            <th>Event ID / Type</th>
+                            <th>Entity Key</th>
+                            <th>Deliveries / Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="event-stream-tbody">
+                        <tr><td colspan="5" class="empty-state">Loading events...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- Slide-over Detail Drawer -->
+    <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+    <aside id="detail-drawer" class="detail-drawer">
+        <div class="drawer-header">
+            <div class="drawer-title-group">
+                <h3 id="drawer-title">Event Detail</h3>
+                <span id="drawer-subtitle" class="muted"></span>
+            </div>
+            <button id="drawer-close" class="drawer-close-btn">&times;</button>
+        </div>
+        <div class="drawer-body" id="drawer-body">
+            <div class="loading-state">Select an event to view details</div>
+        </div>
+    </aside>
+
+    <!-- Collapsible Bottom Drawer: Test Bench -->
+    <section id="test-bench-drawer" class="test-bench-drawer collapsed">
+        <div class="test-bench-header" id="test-bench-toggle">
+            <h3>Test Bench</h3>
+            <span id="test-bench-toggle-icon">▲</span>
+        </div>
+        <div class="test-bench-body">
+            <div class="test-bench-grid">
+                <div class="tb-card">
+                    <h4>Simulate Webhook Send</h4>
+                    <div class="tb-row">
+                        <select id="sim-source" class="filter-select">
+                            <option value="stripe">Stripe</option>
+                            <option value="shopify">Shopify</option>
+                            <option value="github">GitHub</option>
+                        </select>
+                        <input type="number" id="sim-count" value="1" min="1" max="100" class="number-input">
+                        <button id="sim-send-btn" class="btn-primary">Send Event(s)</button>
+                    </div>
+                    <div class="tb-row mt-2">
+                        <button id="sim-burst-100" class="btn-secondary">Send 100 Events Burst</button>
+                    </div>
+                </div>
+                <div class="tb-card">
+                    <h4>Destination Toggles</h4>
+                    <div id="destinations-toggles" class="destinations-toggles">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Degraded Warning Modal / Banner -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+        <div id="degraded-modal" class="modal">
+            <h3>Destination Degraded Warning</h3>
+            <p id="degraded-modal-message">Target destination has failed its last 3+ attempts.</p>
+            <div class="modal-actions">
+                <button id="modal-force-btn" class="btn-danger">Force Replay</button>
+                <button id="modal-cancel-btn" class="btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

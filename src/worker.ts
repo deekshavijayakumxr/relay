@@ -313,7 +313,7 @@ function httpRequest(urlStr: string, method: string, headers: Record<string, str
 }
 
 export function startWorkers() {
-    setInterval(async () => {
+    return setInterval(async () => {
         try {
             const client = await pool.connect();
             const dests = await client.query('SELECT id, max_concurrency FROM destinations WHERE paused = false');

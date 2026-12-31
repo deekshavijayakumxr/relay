@@ -1,0 +1,60 @@
+-- Relay Schema
+
+CREATE TYPE delivery_status AS ENUM ('queued', 'retrying', 'in_flight', 'delivered', 'needs_attention');
+
+CREATE TABLE destinations (
+    id SERIAL PRIMARY KEY,
+    name TEXT UNIQUE NOT NULL,
+    url TEXT NOT NULL,
+    max_concurrency INTEGER NOT NULL DEFAULT 1,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE events (
+    id SERIAL PRIMARY KEY,
+    source TEXT NOT NULL,
+    upstream_event_id TEXT,
+    raw_body TEXT NOT NULL,
+    entity_key TEXT NOT NULL DEFAULT 'unscoped',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (source, upstream_event_id)
+);
+
+CREATE TABLE deliveries (
+    id SERIAL PRIMARY KEY,
+    event_id INTEGER NOT NULL REFERENCES events(id),
+    destination_id INTEGER NOT NULL REFERENCES destinations(id),
+    entity_key TEXT NOT NULL DEFAULT 'unscoped',
+    status delivery_status NOT NULL DEFAULT 'queued',
+    locked_until TIMESTAMPTZ,
+    attempt_token UUID,
+    retry_count INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE delivery_attempts (
+    id SERIAL PRIMARY KEY,
+    delivery_id INTEGER NOT NULL REFERENCES deliveries(id),
+    status delivery_status NOT NULL,
+    response_code INTEGER,
+    response_body TEXT,
+    override_body TEXT,
+    attempt_token UUID,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Partial index for claiming available deliveries
+CREATE INDEX idx_deliveries_claimable ON deliveries (created_at) 
+WHERE status IN ('queued', 'retrying');
+
+-- Partial index for scoped entity ordering
+-- Used by WHERE NOT EXISTS check to ensure earlier events for same entity are cleared
+CREATE INDEX idx_deliveries_ordering ON deliveries (destination_id, entity_key, created_at) 
+WHERE entity_key <> 'unscoped';
+
+-- Seed destinations
+INSERT INTO destinations (name, url, max_concurrency) VALUES 
+('storefront', 'http://localhost:3001/webhook', 5),
+('fulfillment', 'http://localhost:3002/webhook', 2)
+ON CONFLICT (name) DO NOTHING;
